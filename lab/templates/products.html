@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %} · Productos{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Catálogo de productos</h2>
+  <form method="get" action="{{ url_for('products') }}" class="search">
+    <input type="text" name="q" value="{{ q }}" placeholder="Buscar producto...">
+    <button type="submit">Buscar</button>
+  </form>
+
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Nombre</th><th>Categoría</th><th>Precio (S/)</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r[0] }}</td><td>{{ r[1] }}</td><td>{{ r[2] }}</td><td>{{ r[3] }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4">Sin resultados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PetMarket Perú{% block title %}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🐾 PetMarket Perú</div>
+    <nav>
+      {% if user %}
+        <a href="{{ url_for('products') }}">Productos</a>
+        <a href="{{ url_for('orders') }}">Mis pedidos</a>
+        <span class="who">👤 {{ user }}</span>
+        <a class="btn-out" href="{{ url_for('logout') }}">Salir</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <div class="mode-banner {{ 'secure' if secure_mode else 'vuln' }}">
+    MODO: {{ 'REMEDIADO (SECURE_MODE=1)' if secure_mode else 'VULNERABLE (SECURE_MODE=0)' }}
+  </div>
+
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="flash {{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>Laboratorio educativo · Datos sintéticos · Seguridad de Sistemas 2026-1</footer>
+</body>
+</html>

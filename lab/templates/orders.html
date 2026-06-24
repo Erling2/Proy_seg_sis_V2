@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %} · Mis pedidos{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Mis pedidos</h2>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Producto</th><th>Cant.</th><th>Total (S/)</th><th>Estado</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r['id'] }}</td>
+          <td>{{ r['product'] }}</td>
+          <td>{{ r['quantity'] }}</td>
+          <td>{{ r['total'] }}</td>
+          <td>{{ r['status'] }}</td>
+          <td><a href="{{ url_for('order_detail', order_id=r['id']) }}">Ver detalle</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">No tienes pedidos.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Segoe UI", Roboto, Arial, sans-serif;
+  background: #f3f4f6;
+  color: #1f2937;
+}
+.topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  background: #0f766e; color: #fff; padding: 12px 24px;
+}
+.brand { font-size: 20px; font-weight: 700; }
+nav a { color: #d1fae5; text-decoration: none; margin-left: 18px; }
+nav a:hover { color: #fff; }
+nav .who { margin-left: 18px; font-weight: 600; }
+.btn-out { background: #115e59; padding: 6px 12px; border-radius: 6px; }
+
+.mode-banner { text-align: center; font-weight: 700; padding: 6px; font-size: 13px; letter-spacing: .5px; }
+.mode-banner.vuln { background: #fee2e2; color: #991b1b; }
+.mode-banner.secure { background: #dcfce7; color: #166534; }
+
+main { max-width: 880px; margin: 28px auto; padding: 0 16px; }
+.card {
+  background: #fff; border-radius: 12px; padding: 24px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.1); margin-bottom: 20px;
+}
+.card.login { max-width: 380px; margin: 40px auto; }
+h2 { margin-top: 0; color: #0f766e; }
+
+label { display: block; margin: 12px 0 4px; font-weight: 600; font-size: 14px; }
+input[type=text], input[type=password] {
+  width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px;
+}
+button {
+  margin-top: 16px; background: #0f766e; color: #fff; border: none;
+  padding: 10px 20px; border-radius: 8px; font-size: 15px; cursor: pointer;
+}
+button:hover { background: #115e59; }
+
+.search { display: flex; gap: 10px; margin-bottom: 16px; }
+.search input { flex: 1; }
+.search button { margin-top: 0; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+th { background: #f9fafb; color: #374151; }
+table.detail th { width: 200px; }
+
+.flash { padding: 12px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 14px; }
+.flash.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.flash.success { background: #f0fdf4; color: #166534; }
+
+.hint { font-size: 13px; color: #6b7280; margin-top: 16px; }
+code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+footer { text-align: center; color: #9ca3af; font-size: 12px; padding: 24px; }

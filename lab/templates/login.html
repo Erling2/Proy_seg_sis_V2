@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %} · Ingresar{% endblock %}
+{% block content %}
+<div class="card login">
+  <h2>Iniciar sesión</h2>
+  <form method="post" action="{{ url_for('login') }}">
+    <label>Usuario</label>
+    <input type="text" name="username" autocomplete="off" required>
+    <label>Contraseña</label>
+    <input type="password" name="password" autocomplete="off" required>
+    <button type="submit">Ingresar</button>
+  </form>
+  <p class="hint">Cuentas de prueba: <code>ana / Ana123!</code> · <code>luis / Luis123!</code></p>
+</div>
+{% endblock %}

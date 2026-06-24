@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %} · Detalle de pedido{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Detalle de pedido</h2>
+
+  {% if denied %}
+    <div class="flash error">403 — No tienes permiso para ver este pedido.</div>
+  {% elif row %}
+    <table class="detail">
+      <tr><th>ID de pedido</th><td>{{ row['id'] }}</td></tr>
+      <tr><th>ID de usuario (dueño)</th><td>{{ row['user_id'] }}</td></tr>
+      <tr><th>Producto</th><td>{{ row['product'] }}</td></tr>
+      <tr><th>Cantidad</th><td>{{ row['quantity'] }}</td></tr>
+      <tr><th>Total (S/)</th><td>{{ row['total'] }}</td></tr>
+      <tr><th>Estado</th><td>{{ row['status'] }}</td></tr>
+      <tr><th>Dirección de envío</th><td>{{ row['address'] }}</td></tr>
+    </table>
+  {% else %}
+    <div class="flash error">Pedido no encontrado.</div>
+  {% endif %}
+
+  <p><a href="{{ url_for('orders') }}">← Volver a mis pedidos</a></p>
+</div>
+{% endblock %}
