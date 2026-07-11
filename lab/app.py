@@ -393,8 +393,10 @@ def buy(product_id):
 
         if cur.rowcount == 0:
             flash("Sin stock suficiente para completar la compra.", "error")
+            compra_ok = False
         else:
             flash("Compra realizada correctamente.", "info")
+            compra_ok = True
     else:
         # ===== V4 VULNERABLE (A04 - Insecure Design / CWE-362) =====
         # Patrón TOCTOU (Time-Of-Check to Time-Of-Use): se LEE el stock,
@@ -411,6 +413,7 @@ def buy(product_id):
 
         if row is None:
             flash("Producto no encontrado.", "error")
+            compra_ok = False
         elif row["stock"] >= quantity:
             # Ventana de carrera ampliada a propósito para el laboratorio:
             # simula el tiempo que tomaría procesar el pago, verificar
@@ -424,10 +427,21 @@ def buy(product_id):
             )
             db.commit()
             flash("Compra realizada correctamente.", "info")
+            compra_ok = True
         else:
             flash("Sin stock suficiente para completar la compra.", "error")
+            compra_ok = False
 
-    return redirect(url_for("products"))
+    # Señal de resultado en un HEADER de la respuesta (no en el flash/sesión).
+    # Esto es lo que permite medir el resultado de cada compra de forma
+    # confiable bajo concurrencia: el flash vive en la cookie de sesión
+    # compartida entre los 40 hilos de race_test.py, y esa cookie SÍ puede
+    # sufrir su propia carrera (un hilo pisa el mensaje de otro). El header
+    # va en la respuesta HTTP de ESTA petición puntual, sin pasar por la
+    # sesión compartida, así que no se pierde ni se mezcla entre hilos.
+    resp = redirect(url_for("products"))
+    resp.headers["X-Purchase-Result"] = "ok" if compra_ok else "insufficient"
+    return resp
 
 
 if __name__ == "__main__":

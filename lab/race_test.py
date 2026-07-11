@@ -48,12 +48,18 @@ def login(session: requests.Session) -> None:
 
 
 def buy_once(session: requests.Session, results: list, idx: int) -> None:
+    # allow_redirects=False: leemos el resultado directo de ESTA petición
+    # (header X-Purchase-Result), sin seguir la redirección a /products.
+    # Esto evita depender del mensaje flash, que vive en la cookie de sesión
+    # compartida entre los 40 hilos y puede perderse por su propia carrera
+    # de concurrencia (un hilo pisa el flash de otro) — un problema distinto
+    # al de la atomicidad del stock, que es lo que queremos medir aquí.
     resp = session.post(
         f"{BASE_URL}/buy/{PRODUCT_ID}",
         data={"quantity": QUANTITY_PER_REQUEST},
-        allow_redirects=True,
+        allow_redirects=False,
     )
-    ok = "Compra realizada correctamente" in resp.text
+    ok = resp.headers.get("X-Purchase-Result") == "ok"
     results[idx] = ok
 
 
