@@ -41,14 +41,28 @@ SECURE_MODE = os.environ.get("SECURE_MODE", "0") == "1"
 app = Flask(__name__)
 app.secret_key = "lab-petmarket-secret"  # solo laboratorio
 
-# ===== V3 REMEDIADO (A07 - complemento) =====
-# Flags de cookie de sesión. Sin esto, un XSS exitoso podría robar la cookie
-# directamente vía document.cookie. Con HttpOnly, JavaScript no puede leerla.
-# (Se activa solo en modo seguro para poder mostrar el contraste en el informe.)
+# ===== V3 (complemento) - Flags de cookie de sesión =====
+# IMPORTANTE: Flask/Werkzeug activan SESSION_COOKIE_HTTPONLY=True POR DEFECTO,
+# sin que el desarrollador haga nada. Eso significa que, "de fábrica", ya
+# bloquea el acceso a la cookie desde JavaScript incluso en modo vulnerable
+# -> el alert(document.cookie) del XSS saldría vacío y no se vería el robo
+# de sesión, ocultando el impacto real de la vulnerabilidad para el informe.
+#
+# Por eso aquí se DESACTIVA explícitamente en modo vulnerable (para que el
+# ataque funcione y sea visible) y se REACTIVA en modo remediado (para que
+# la defensa se note). En una app real, jamás desactivarías HttpOnly a
+# propósito: aquí se hace únicamente con fines didácticos, para que el
+# "ANTES/DESPUÉS" del laboratorio sea honesto con lo que cada modo permite.
 if SECURE_MODE:
+    # ===== REMEDIADO =====
     app.config.update(
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+    )
+else:
+    # ===== VULNERABLE =====
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=False,
     )
 
 # ---------------------------------------------------------------------------
