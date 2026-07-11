@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %} · Nuevo Pedido{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Nuevo Pedido</h2>
+
+  <form method="post" action="{{ url_for('order_new') }}" class="search">
+    <label>Producto:<br>
+      <input type="text" name="product" required>
+    </label><br><br>
+
+    <label>Cantidad:<br>
+      <input type="number" name="quantity" value="1" min="1" required>
+    </label><br><br>
+
+    <label>Dirección de envío:<br>
+      <textarea name="address" rows="3" cols="40" required></textarea>
+    </label><br><br>
+
+    <button type="submit">Crear pedido</button>
+  </form>
+
+  <p><a href="{{ url_for('orders') }}">&larr; Volver a mis pedidos</a></p>
+</div>
+{% endblock %}

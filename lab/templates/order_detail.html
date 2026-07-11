@@ -1,25 +1,43 @@
 {% extends "base.html" %}
-{% block title %} · Detalle de pedido{% endblock %}
+{% block title %} · Detalle de Pedido{% endblock %}
 {% block content %}
 <div class="card">
-  <h2>Detalle de pedido</h2>
+  <h2>Detalle de Pedido</h2>
+  <p><a href="{{ url_for('orders') }}">&larr; Volver a mis pedidos</a></p>
 
   {% if denied %}
-    <div class="flash error">403 — No tienes permiso para ver este pedido.</div>
+    <div class="flash error"><strong>403 - No tienes permiso para ver este pedido.</strong></div>
   {% elif row %}
-    <table class="detail">
-      <tr><th>ID de pedido</th><td>{{ row['id'] }}</td></tr>
-      <tr><th>ID de usuario (dueño)</th><td>{{ row['user_id'] }}</td></tr>
-      <tr><th>Producto</th><td>{{ row['product'] }}</td></tr>
-      <tr><th>Cantidad</th><td>{{ row['quantity'] }}</td></tr>
-      <tr><th>Total (S/)</th><td>{{ row['total'] }}</td></tr>
-      <tr><th>Estado</th><td>{{ row['status'] }}</td></tr>
-      <tr><th>Dirección de envío</th><td>{{ row['address'] }}</td></tr>
+    <table>
+      <tbody>
+        <tr><th>ID</th><td>{{ row['id'] }}</td></tr>
+        <tr><th>Producto</th><td>{{ row['product'] }}</td></tr>
+        <tr><th>Cantidad</th><td>{{ row['quantity'] }}</td></tr>
+        <tr><th>Total</th><td>S/ {{ '%.2f'|format(row['total']) }}</td></tr>
+        <tr><th>Estado</th><td>{{ row['status'] }}</td></tr>
+        <tr>
+          <th>Dirección de envío</th>
+          <td>
+            {% if secure_mode %}
+              {# ===== V3 REMEDIADO (A03 - XSS) =====
+                 Sin el filtro |safe, Jinja2 autoescapa por defecto: cualquier
+                 etiqueta HTML/JS guardada en 'address' se muestra como TEXTO
+                 plano en pantalla, no se ejecuta. #}
+              {{ row['address'] }}
+            {% else %}
+              {# ===== V3 VULNERABLE (A03 - Stored XSS) =====
+                 |safe desactiva el autoescape de Jinja2: el contenido de
+                 'address' se inserta tal cual en el HTML de la página y el
+                 navegador lo interpreta y ejecuta. Ver GUIA_LABORATORIO.md
+                 sección 5.1 para el payload de prueba. #}
+              {{ row['address']|safe }}
+            {% endif %}
+          </td>
+        </tr>
+      </tbody>
     </table>
   {% else %}
-    <div class="flash error">Pedido no encontrado.</div>
+    <p>Pedido no encontrado.</p>
   {% endif %}
-
-  <p><a href="{{ url_for('orders') }}">← Volver a mis pedidos</a></p>
 </div>
 {% endblock %}
