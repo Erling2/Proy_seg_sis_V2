@@ -1,13 +1,14 @@
 """
 PetMarket Perú - Laboratorio de seguridad (Proyecto Final - Seguridad de Sistemas)
 ==================================================================================
-
 Aplicación web INTENCIONALMENTE VULNERABLE, construida desde cero con fines
 EXCLUSIVAMENTE educativos y en un entorno de laboratorio controlado.
 
-Contiene dos vulnerabilidades del OWASP Top 10 (2021):
-  - A03:2021 - Injection (SQL Injection)         -> login y búsqueda de productos
-  - A01:2021 - Broken Access Control (IDOR)       -> detalle de pedidos
+Contiene cuatro vulnerabilidades del OWASP Top 10 (2021):
+  - A03:2021 - Injection (SQL Injection)              -> login y búsqueda de productos
+  - A01:2021 - Broken Access Control (IDOR)            -> detalle de pedidos
+  - A03:2021 - Injection (Cross-Site Scripting)        -> dirección del pedido (stored XSS)
+  - A04:2021 - Insecure Design (Race Condition/TOCTOU) -> compra de productos (CWE-362)
 
 Interruptor de remediación:
   Variable de entorno SECURE_MODE:
@@ -22,6 +23,7 @@ Datos: 100% SINTÉTICOS (ningún dato personal real), conforme a la guía de ét
 
 import os
 import sqlite3
+import time
 from flask import (
     Flask, request, session, redirect, url_for,
     render_template, g, flash
@@ -39,6 +41,15 @@ SECURE_MODE = os.environ.get("SECURE_MODE", "0") == "1"
 app = Flask(__name__)
 app.secret_key = "lab-petmarket-secret"  # solo laboratorio
 
+# ===== V3 REMEDIADO (A07 - complemento) =====
+# Flags de cookie de sesión. Sin esto, un XSS exitoso podría robar la cookie
+# directamente vía document.cookie. Con HttpOnly, JavaScript no puede leerla.
+# (Se activa solo en modo seguro para poder mostrar el contraste en el informe.)
+if SECURE_MODE:
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+    )
 
 # ---------------------------------------------------------------------------
 # Base de datos
@@ -190,7 +201,9 @@ def login():
             session["user_id"] = row["id"]
             session["role"] = row["role"]
             return redirect(url_for("products"))
+
         flash("Credenciales inválidas.", "error")
+
     return render_template("login.html")
 
 
@@ -234,8 +247,13 @@ def products():
             else:
                 error = "Error SQL: %s" % e  # WSTG-ERRH-01
     else:
+        # NOTA: esta consulta SÍ trae 'stock' (5 columnas) porque es la vista
+        # de catálogo normal, sin búsqueda. La rama de arriba (con 'q') se
+        # deja intencionalmente en 4 columnas para no romper el ejercicio de
+        # UNION-based SQLi de la sección 3.2 de la guía, que depende de que
+        # coincidan con las 4 columnas de la tabla 'users'.
         rows = db.execute(
-            "SELECT id,name,category,price FROM products"
+            "SELECT id,name,category,price,stock FROM products"
         ).fetchall()
 
     return render_template("products.html", rows=rows, q=q, error=error)
@@ -245,6 +263,7 @@ def products():
 def orders():
     if "username" not in session:
         return redirect(url_for("login"))
+
     db = get_db()
     rows = db.execute(
         "SELECT * FROM orders WHERE user_id = ?", (session["user_id"],)
@@ -256,6 +275,7 @@ def orders():
 def order_detail(order_id):
     if "username" not in session:
         return redirect(url_for("login"))
+
     db = get_db()
 
     if SECURE_MODE:
@@ -271,6 +291,7 @@ def order_detail(order_id):
                 "SELECT * FROM orders WHERE id = ? AND user_id = ?",
                 (order_id, session["user_id"]),
             ).fetchone()
+
         if row is None:
             return render_template("order_detail.html", row=None, denied=True), 403
     else:
@@ -282,13 +303,124 @@ def order_detail(order_id):
             "SELECT * FROM orders WHERE id = ?", (order_id,)
         ).fetchone()
 
+    # La lógica de escape/no-escape de 'address' (V3 - XSS) vive en el
+    # TEMPLATE order_detail.html, no aquí. Ver sección V3 en la guía.
     return render_template("order_detail.html", row=row, denied=False)
+
+
+@app.route("/order/new", methods=["GET", "POST"])
+def order_new():
+    """
+    Formulario para crear un pedido nuevo. Se agrega esta ruta específicamente
+    para poder inyectar el payload de XSS almacenado en el campo 'address',
+    ya que los pedidos sintéticos originales se cargan directo en init_db().
+    """
+    if "username" not in session:
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+        product = request.form.get("product", "")
+        quantity = request.form.get("quantity", "1")
+        address = request.form.get("address", "")
+
+        try:
+            quantity_int = int(quantity)
+        except ValueError:
+            quantity_int = 1
+
+        db = get_db()
+        # NOTA: el guardado en BD siempre usa parámetros (?) -> no hay SQLi aquí.
+        # El campo 'address' se guarda TAL CUAL fue enviado, sin sanitizar,
+        # a propósito: la vulnerabilidad V3 está en cómo se RENDERIZA después
+        # (ver order_detail.html), que es el patrón real de un stored XSS.
+        db.execute(
+            "INSERT INTO orders (user_id,product,quantity,total,status,address) "
+            "VALUES (?,?,?,?,?,?)",
+            (session["user_id"], product, quantity_int, 0.0, "Procesando", address),
+        )
+        db.commit()
+        flash("Pedido creado.", "info")
+        return redirect(url_for("orders"))
+
+    return render_template("order_new.html")
+
+
+@app.route("/buy/<int:product_id>", methods=["POST"])
+def buy(product_id):
+    """
+    Compra rápida de un producto: descuenta unidades del stock.
+    Vulnerabilidad V4 - CWE-362 (Race Condition / TOCTOU), clasificada bajo
+    A04:2021 - Insecure Design del OWASP Top 10.
+    """
+    if "username" not in session:
+        return redirect(url_for("login"))
+
+    try:
+        quantity = int(request.form.get("quantity", "1"))
+    except ValueError:
+        quantity = 1
+    if quantity < 1:
+        quantity = 1
+
+    db = get_db()
+
+    if SECURE_MODE:
+        # ===== V4 REMEDIADO (A04 - Insecure Design / CWE-362) =====
+        # UPDATE atómico: la verificación de stock disponible y el descuento
+        # ocurren en UNA sola sentencia SQL, dentro de la misma transacción
+        # implícita de SQLite. No existe ventana de tiempo entre "leer" y
+        # "escribir" que otra petición concurrente pueda aprovechar.
+        cur = db.execute(
+            "UPDATE products SET stock = stock - ? "
+            "WHERE id = ? AND stock >= ?",
+            (quantity, product_id, quantity),
+        )
+        db.commit()
+
+        if cur.rowcount == 0:
+            flash("Sin stock suficiente para completar la compra.", "error")
+        else:
+            flash("Compra realizada correctamente.", "info")
+    else:
+        # ===== V4 VULNERABLE (A04 - Insecure Design / CWE-362) =====
+        # Patrón TOCTOU (Time-Of-Check to Time-Of-Use): se LEE el stock,
+        # se decide si alcanza, y SOLO DESPUÉS se ESCRIBE el nuevo valor.
+        # Entre el SELECT y el UPDATE hay una ventana de tiempo (ampliada
+        # aquí a propósito con time.sleep para el laboratorio) en la que
+        # múltiples peticiones concurrentes pueden leer el MISMO stock
+        # "todavía disponible" y descontarlo cada una por su cuenta,
+        # dejando el stock en negativo o vendiendo más unidades de las
+        # que existen realmente.
+        row = db.execute(
+            "SELECT stock FROM products WHERE id = ?", (product_id,)
+        ).fetchone()
+
+        if row is None:
+            flash("Producto no encontrado.", "error")
+        elif row["stock"] >= quantity:
+            # Ventana de carrera ampliada a propósito para el laboratorio:
+            # simula el tiempo que tomaría procesar el pago, verificar
+            # fraude, etc. En producción esta ventana existe igual, solo
+            # que es más difícil de ganar sin este delay.
+            time.sleep(0.4)
+            nuevo_stock = row["stock"] - quantity
+            db.execute(
+                "UPDATE products SET stock = ? WHERE id = ?",
+                (nuevo_stock, product_id),
+            )
+            db.commit()
+            flash("Compra realizada correctamente.", "info")
+        else:
+            flash("Sin stock suficiente para completar la compra.", "error")
+
+    return redirect(url_for("products"))
 
 
 if __name__ == "__main__":
     if not os.path.exists(DB_PATH):
         init_db()
         print("[*] Base de datos creada:", DB_PATH)
+
     modo = "REMEDIADO (SECURE_MODE=1)" if SECURE_MODE else "VULNERABLE (SECURE_MODE=0)"
     print("[*] PetMarket Lab iniciando en http://127.0.0.1:5000  | MODO:", modo)
     app.run(host="127.0.0.1", port=5000, debug=False)

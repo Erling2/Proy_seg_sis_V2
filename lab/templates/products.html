@@ -12,15 +12,31 @@
 
   <table>
     <thead>
-      <tr><th>ID</th><th>Nombre</th><th>Categoría</th><th>Precio (S/)</th></tr>
+      <tr>
+        <th>ID</th><th>Nombre</th><th>Categoría</th><th>Precio (S/)</th>
+        <th>Stock</th><th>Comprar</th>
+      </tr>
     </thead>
     <tbody>
       {% for r in rows %}
         <tr>
           <td>{{ r[0] }}</td><td>{{ r[1] }}</td><td>{{ r[2] }}</td><td>{{ r[3] }}</td>
+          {# r[4] = stock, solo disponible cuando NO hay búsqueda 'q' activa,
+             porque la consulta de búsqueda no trae esa columna. #}
+          <td>{{ r[4] if r|length > 4 else '-' }}</td>
+          <td>
+            {% if r|length > 4 %}
+              <form method="post" action="{{ url_for('buy', product_id=r[0]) }}" class="search">
+                <input type="number" name="quantity" value="1" min="1" style="width:60px;">
+                <button type="submit">Comprar</button>
+              </form>
+            {% else %}
+              -
+            {% endif %}
+          </td>
         </tr>
       {% else %}
-        <tr><td colspan="4">Sin resultados.</td></tr>
+        <tr><td colspan="6">Sin resultados.</td></tr>
       {% endfor %}
     </tbody>
   </table>
